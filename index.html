@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173d38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Walk the World">
+<title>Walk the World</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--green:#173d38;--mint:#b8e7c9;--ink:#18312d;--muted:#64736f;--paper:#f4f7f4;--card:#fff;--line:#e3ebe5;--gold:#d69b25}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--green);color:white;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;border-radius:0 0 24px 24px}
+.brand{font-size:12px;letter-spacing:2px;font-weight:800;color:var(--mint)}h1{font-size:29px;margin:8px 0 4px}header p{margin:0;color:#d2e8df;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px 14px 42px}.hero{background:#244f47;color:#fff;border-radius:20px;padding:18px;margin-top:-3px}
+.kicker{font-size:11px;letter-spacing:1.2px;color:#d0e5db;font-weight:700}.stats{display:flex;justify-content:space-between;gap:12px;margin:8px 0 14px}.big{font-size:34px;font-weight:800;letter-spacing:-1px}.small{font-size:12px;color:#d0e5db}.bar{height:12px;border-radius:20px;background:#55766e;overflow:hidden}.bar>span{height:100%;display:block;background:var(--mint);width:0%;transition:width .3s}.ends{display:flex;justify-content:space-between;font-size:11px;color:#d0e5db;margin-top:7px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px;box-shadow:0 3px 12px #173d3808}.card h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.statbox{background:#f1f5f1;border-radius:13px;padding:12px}.statbox small{display:block;color:var(--muted);font-size:11px}.statbox strong{font-size:21px;display:block;margin-top:4px}
+label{font-size:13px;font-weight:700;display:block;margin:12px 0 6px}input,select{width:100%;padding:13px;border:1px solid #d8e2dc;border-radius:12px;font:inherit;background:white;color:var(--ink)}
+button{border:0;border-radius:12px;padding:13px 15px;background:var(--green);color:#fff;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#eaf1ec;color:var(--green)}button.ghost{background:transparent;color:var(--green);padding:8px}
+.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.note{background:#f4f7f4;padding:11px;border-radius:12px;font-size:12px;color:var(--muted);line-height:1.45;margin-top:10px}
+#map{height:340px;border-radius:14px;overflow:hidden;background:#e8eee8}.town{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.town:last-child{border:0}.town img{width:72px;height:68px;object-fit:cover;border-radius:11px;background:#e7eee8}.town-info{flex:1}.town-info strong{font-size:14px}.town-info p{font-size:12px;color:var(--muted);margin:4px 0 0}.pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#edf1ed;color:#65716c;white-space:nowrap}.pill.done{background:#e1f4e7;color:#167343}.pill.next{background:#fff2d7;color:#91620a}
+.discover{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center}.discover img{width:90px;height:90px;border-radius:12px;object-fit:cover}.footer{font-size:11px;color:var(--muted);text-align:center;padding:22px 8px}.hidden{display:none!important}
+@media(min-width:650px){main{padding-top:22px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .card{margin-top:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand">✦ WALK THE WORLD</div><h1>Melbourne → Sydney</h1><p>Your everyday walks become a real-world adventure.</p></header>
+<main>
+<section class="hero">
+ <div class="kicker">YOUR ADVENTURE</div>
+ <div class="stats"><div><div class="small">DISTANCE WALKED</div><div class="big" id="total">0.0 km</div></div><div style="text-align:right"><div class="small">JOURNEY COMPLETE</div><div class="big" id="percent">0.0%</div></div></div>
+ <div class="bar"><span id="progressbar"></span></div><div class="ends"><span>Melbourne</span><span>Sydney</span></div>
+</section>
+<div class="grid" style="margin-top:12px">
+ <div class="statbox"><small>STILL TO WALK</small><strong id="remaining">986.1 km</strong></div>
+ <div class="statbox"><small>NEXT DESTINATION</small><strong id="next">Seymour</strong></div>
+</div>
+<div class="two">
+<section class="card">
+ <h2>＋ Add a walk</h2>
+ <p class="muted">Enter a distance manually, or use the Apple Shortcut to bring in your Apple Health total.</p>
+ <label for="distance">Distance (kilometres)</label><input id="distance" type="number" min="0.01" step="0.01" placeholder="e.g. 3.5" inputmode="decimal">
+ <label for="walkdate">Date</label><input id="walkdate" type="date">
+ <button id="add" style="width:100%;margin-top:12px">Add to my journey</button>
+ <div class="note" id="healthnote"><b>Apple Health connection:</b> Use the companion Shortcut instructions to send a daily Walking + Running Distance total to this app. This website cannot read HealthKit directly.</div>
+</section>
+<section class="card">
+ <h2>Journey snapshot</h2>
+ <div class="grid">
+  <div class="statbox"><small>WALKS LOGGED</small><strong id="count">0</strong></div>
+  <div class="statbox"><small>THIS WEEK</small><strong id="week">0.0 km</strong></div>
+ </div>
+ <p class="muted" style="margin:12px 0 0">Your progress is saved on this device in this browser. Export a backup regularly if you want to move devices.</p>
+ <div class="row" style="margin-top:12px"><button class="secondary" id="export">Export backup</button><button class="secondary" id="importBtn">Import backup</button></div>
+ <input id="importFile" type="file" accept="application/json" class="hidden">
+</section>
+</div>
+<section class="card">
+ <h2>🗺 Your route</h2>
+ <p class="muted">A real map with a virtual marker showing your progress along the Melbourne–Sydney adventure. The connecting line is an illustrative corridor between towns, not a verified pedestrian path.</p>
+ <div id="map"></div>
+ <div class="note">Route goal: approximately 986.1 km, using the mapped town-to-town walking route estimate. Your virtual position is interpolated between the route's milestone towns.</div>
+</section>
+<section class="card">
+ <h2>📍 Discover along the way</h2>
+ <p class="muted">Unlock each stop as your accumulated distance reaches it.</p>
+ <div id="stops"></div>
+</section>
+<section class="card">
+ <h2>Recent walks</h2><div id="history" class="muted">No walks recorded yet.</div>
+</section>
+<section class="card">
+ <h2>Settings</h2>
+ <div class="row"><button class="secondary" id="reset">Reset journey</button><button class="secondary" id="clearHistory">Clear walk history</button></div>
+ <p class="muted">Reset clears all saved walking entries on this device. This prototype does not yet sync between devices.</p>
+</section>
+<div class="footer">WALK THE WORLD · Your journey, one walk at a time.<br>Map tiles © OpenStreetMap contributors. Place descriptions are introductory summaries.</div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const GOAL=986.1;
+const stops=[
+ {name:"Seymour",km:103.2,lat:-37.026,lon:145.139,desc:"A historic railway town on the Goulburn River, with a strong connection to Victoria's rail and military history.",img:"https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=300"},
+ {name:"Benalla",km:209.2,lat:-36.551,lon:145.984,desc:"Known for its lake precinct, regional art and colourful street-art trail.",img:"https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=300"},
+ {name:"Albury",km:323.9,lat:-36.0737,lon:146.9135,desc:"A Murray River city with riverside parks, galleries and a rich border-region story.",img:"https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=300"},
+ {name:"Gundagai",km:535.7,lat:-35.065,lon:148.104,desc:"A historic Riverina town known for the Dog on the Tuckerbox and its heritage bridges.",img:"https://images.unsplash.com/photo-1472396961693-142e6e269027?w=300"},
+ {name:"Goulburn",km:763.2,lat:-34.754,lon:149.717,desc:"A historic regional city famous for the Big Merino and grand heritage streetscapes.",img:"https://images.unsplash.com/photo-1500534623283-312aade485b7?w=300"},
+ {name:"Sydney",km:986.1,lat:-33.8688,lon:151.2093,desc:"Your finish line: Sydney Harbour, the Opera House, the Harbour Bridge and a well-earned celebration.",img:"https://images.unsplash.com/photo-1506973035872-a4737418eea5?w=300"}
+];
+const origin={name:"Melbourne",km:0,lat:-37.8136,lon:144.9631};
+let entries=JSON.parse(localStorage.getItem("wtw_entries")||"[]");
+function save(){localStorage.setItem("wtw_entries",JSON.stringify(entries));render()}
+function totalKm(){return entries.reduce((s,e)=>s+e.km,0)}
+function dateISO(d=new Date()){return d.toISOString().slice(0,10)}
+function render(){
+ const total=totalKm(),pct=Math.min(100,total/GOAL*100),left=Math.max(0,GOAL-total);
+ const next=stops.find(s=>total<s.km)||stops[stops.length-1];
+ document.getElementById("total").textContent=total.toFixed(1)+" km";
+ document.getElementById("percent").textContent=pct.toFixed(1)+"%";
+ document.getElementById("remaining").textContent=left.toFixed(1)+" km";
+ document.getElementById("next").textContent=total>=GOAL?"Sydney reached":next.name;
+ document.getElementById("progressbar").style.width=pct+"%";
+ document.getElementById("count").textContent=entries.length;
+ const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7));monday.setHours(0,0,0,0);
+ const wk=entries.filter(e=>new Date(e.date+"T12:00:00")>=monday).reduce((s,e)=>s+e.km,0);
+ document.getElementById("week").textContent=wk.toFixed(1)+" km";
+ document.getElementById("stops").innerHTML=stops.map(s=>{
+  const done=total>=s.km, upcoming=!done&&stops.find(x=>total<x.km)?.name===s.name;
+  return `<div class="town"><img src="${s.img}" alt="" loading="lazy"><div class="town-info"><strong>${s.name}</strong><p>${s.km.toFixed(1)} km from Melbourne · ${s.desc}</p></div><span class="pill ${done?'done':upcoming?'next':''}">${done?'Unlocked':upcoming?'Next':'Locked'}</span></div>`;
+ }).join("");
+ const hist=[...entries].sort((a,b)=>b.date.localeCompare(a.date)||b.created-b.created).slice(0,12);
+ document.getElementById("history").innerHTML=hist.length?hist.map(e=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e3ebe5"><span>${e.date}${e.source==='health'?' · Health':''}</span><b>${e.km.toFixed(2)} km</b></div>`).join(""):"No walks recorded yet.";
+ updateMarker(total);
+}
+let map,marker;
+function interpolate(total){
+ const pts=[origin,...stops];let prev=pts[0];
+ for(let i=1;i<pts.length;i++){const cur=pts[i];if(total<=cur.km){const f=Math.max(0,Math.min(1,(total-prev.km)/(cur.km-prev.km)));return [prev.lat+(cur.lat-prev.lat)*f,prev.lon+(cur.lon-prev.lon)*f]}prev=cur}
+ return [stops.at(-1).lat,stops.at(-1).lon]
+}
+function initMap(){
+ if(!window.L)return;
+ map=L.map("map").setView([-36.1,148.1],6);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+ const pts=[origin,...stops].map(s=>[s.lat,s.lon]);
+ L.polyline(pts,{color:"#26815c",weight:5,dashArray:"8 8"}).addTo(map);
+ [origin,...stops].forEach(s=>L.circleMarker([s.lat,s.lon],{radius:6,color:"#173d38",fillColor:"#b8e7c9",fillOpacity:1}).addTo(map).bindPopup(`<b>${s.name}</b><br>${s.km.toFixed(1)} km from Melbourne`));
+ marker=L.marker(interpolate(totalKm())).addTo(map).bindPopup("Your virtual position");
+ map.fitBounds(pts,{padding:[20,20]});
+}
+function updateMarker(total){if(marker){marker.setLatLng(interpolate(total));marker.setPopupContent(`Your virtual position<br>${total.toFixed(1)} km from Melbourne`)}}
+function addEntry(km,date,source="manual",externalId=null){
+ if(!Number.isFinite(km)||km<=0)return alert("Enter a distance greater than zero.");
+ if(externalId&&entries.some(e=>e.externalId===externalId))return alert("That Apple Health daily total has already been added.");
+ entries.push({km:Math.round(km*1000)/1000,date,source,externalId,created:Date.now()});save();
+}
+document.getElementById("walkdate").value=dateISO();
+document.getElementById("add").onclick=()=>{const km=Number(document.getElementById("distance").value),date=document.getElementById("walkdate").value||dateISO();if(!km||km<=0)return alert("Enter a distance greater than zero.");addEntry(km,date);document.getElementById("distance").value=""};
+document.getElementById("export").onclick=()=>{const blob=new Blob([JSON.stringify({app:"Walk the World",version:1,entries},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="walk-the-world-backup.json";a.click();URL.revokeObjectURL(a.href)};
+document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
+document.getElementById("importFile").onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.entries))throw 0;if(confirm("Replace your current journey data with this backup?")){entries=data.entries;save()}}catch(err){alert("That backup file could not be read.")}};
+document.getElementById("reset").onclick=()=>{if(confirm("Reset all journey progress and walk history?")){entries=[];save()}};
+document.getElementById("clearHistory").onclick=()=>{if(confirm("Clear all recorded walks?")){entries=[];save()}};
+
+// Shortcut hand-off: https://your-site/?addkm=4.25&date=2026-12-23&source=health&id=health-2026-12-23
+const params=new URLSearchParams(location.search);
+if(params.has("addkm")){
+ const km=Number(params.get("addkm")),date=params.get("date")||dateISO(),id=params.get("id")||("health-"+date);
+ if(Number.isFinite(km)&&km>0){addEntry(km,date,"health",id);alert(`Added ${km.toFixed(2)} km from your Apple Health Shortcut.`)}
+ history.replaceState({},document.title,location.pathname);
+}
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+initMap();render();
+</script>
+</body></html>
