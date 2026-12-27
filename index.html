@@ -84,12 +84,12 @@ async function findRouteDiscoveries(route){
     const p=route[index];
     if(p&&!points.some(x=>x[0]===p[0]&&x[1]===p[1]))points.push(p);
   }
-  const selectors=['tourism','historic','natural','leisure','amenity'];
+  const selectors=[ 'tourism=attraction', 'tourism=museum', 'tourism=gallery', 'tourism=viewpoint', 'tourism=artwork', 'tourism=zoo', 'tourism=aquarium', 'historic', 'natural=beach', 'natural=cliff', 'natural=peak', 'natural=water', 'natural=wood', 'leisure=park', 'leisure=garden', 'leisure=nature_reserve' ];
   let query='[out:json][timeout:40];(';
   points.forEach(p=>{
     const coords=p[0].toFixed(5)+','+p[1].toFixed(5);
     selectors.forEach(tag=>{
-      query+='nwr(around:2200,'+coords+')[name]['+tag+'];';
+      query+='nwr(around:1000,'+coords+')[name]['+tag+'];';
     });
   });
   query+=');out center tags;';
@@ -120,18 +120,24 @@ async function findRouteDiscoveries(route){
       const d=distance(p,pos);
       if(d<nearest){nearest=d;along=cumulative[i];}
     });
-    if(nearest>2.5)return;
+    if(nearest>0.8)return;
     if(found.some(x=>x.name.toLowerCase()===name.toLowerCase()||Math.abs(x.distance-along)<1&&distance(x.location,pos)<1))return;
     const tags=el.tags||{};
-    let fact='A named place of interest along your walking route.';
-    if(tags.tourism)fact='A local attraction or visitor destination.';
-    else if(tags.historic)fact='A place with historical significance.';
-    else if(tags.natural)fact='A natural feature worth exploring.';
-    else if(tags.leisure)fact='A park or recreational place to explore.';
-    else if(tags.amenity)fact='A local cultural or community place.';
+    let fact='An interesting place along your walking route.';
+    if(tags.historic)fact='A historic or heritage site.';
+else if(tags.tourism==='museum')fact='A museum to explore.';
+else if(tags.tourism==='gallery')fact='An art gallery or cultural attraction.';
+else if(tags.tourism==='viewpoint')fact='A scenic lookout with views to enjoy.';
+else if(tags.tourism==='artwork')fact='A public artwork or sculpture.';
+else if(tags.tourism)fact='A visitor attraction worth discovering.';
+else if(tags.natural==='beach')fact='A beach or coastal landscape.';
+else if(tags.natural)fact='An interesting natural feature.';
+else if(tags.leisure==='garden')fact='A garden to explore.';
+else if(tags.leisure==='nature_reserve')fact='A nature reserve with natural surroundings.';
+else if(tags.leisure==='park')fact='A park or green space to enjoy.';
     found.push({name,distance:along,fact,location:pos});
   });
-  return found.sort((a,b)=>a.distance-b.distance).slice(0,15);
+  return found.sort((a,b)=>a.distance-b.distance).slice(0,25);
 }$('journeyForm').onsubmit=async e=>{e.preventDefault();let btn=$('createBtn');btn.disabled=true;$('createStatus').textContent='Finding places and calculating a pedestrian route…';try{let a=await geocode($('start').value),b=await geocode($('end').value),rt=await pedestrianRoute(a.point,b.point);let j={id:'j'+Date.now(),name:$('journeyName').value.trim()||a.name.split(',')[0]+' → '+b.name.split(',')[0],startName:a.name,endName:b.name,start:a.point,end:b.point,distance:rt.km,route:rt.shape,routeSource:'Pedestrian route estimate from OpenStreetMap-based routing.',status:'active',walks:[]};try{
   $('createStatus').textContent='Finding interesting places along your route…';
   j.discoveries=await findRouteDiscoveries(j.route);
