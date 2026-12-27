@@ -193,7 +193,7 @@ async function findRouteDiscoveries(route){
   points.forEach(p=>{
     const coords=p[0].toFixed(5)+','+p[1].toFixed(5);
     selectors.forEach(tag=>{
-      query+='nwr(around:1000,'+coords+')[name]['+tag+'];';
+      query+='nwr(around:1500,'+coords+')[name]['+tag+'];';
     });
   });
   query+=');out center tags;';
@@ -224,7 +224,7 @@ async function findRouteDiscoveries(route){
       const d=distance(p,pos);
       if(d<nearest){nearest=d;along=cumulative[i];}
     });
-    if(nearest>0.8)return;
+    if(nearest>1.2)return;
     if(found.some(x=>x.name.toLowerCase()===name.toLowerCase()||Math.abs(x.distance-along)<1&&distance(x.location,pos)<1))return;
     const tags=el.tags||{};
     let fact='An interesting place along your walking route.';
