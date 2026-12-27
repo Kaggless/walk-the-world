@@ -181,7 +181,7 @@ async function pedestrianRoute(a,b){let url='https://valhalla1.openstreetmap.de/
 function decodeShape(s){let i=0,lat=0,lon=0,out=[];while(i<s.length){let vals=[];for(let k=0;k<2;k++){let shift=0,result=0,b;do{b=s.charCodeAt(i++)-63;result|=(b&31)<<shift;shift+=5}while(b>=32);vals.push(result&1?~(result>>1):result>>1)}lat+=vals[0];lon+=vals[1];out.push([lat/1e6,lon/1e6])}return out}
 async function findRouteDiscoveries(route){
   if(!route||route.length<2)return [];
-  const samples=20;
+  const samples=30;
   const points=[];
   for(let i=0;i<samples;i++){
     const index=Math.round(i*(route.length-1)/(samples-1));
@@ -241,7 +241,7 @@ else if(tags.leisure==='nature_reserve')fact='A nature reserve with natural surr
 else if(tags.leisure==='park')fact='A park or green space to enjoy.';
     found.push({name,distance:along,fact,location:pos});
   });
-  return found.sort((a,b)=>a.distance-b.distance).slice(0,25);
+  const totalDistance=cumulative[cumulative.length-1]; const sections=8; const perSection=3; let selected=[];  for(let i=0;i<sections;i++){   const start=totalDistance*i/sections;   const end=totalDistance*(i+1)/sections;   const middle=(start+end)/2;    const inSection=found     .filter(d=>d.distance>=start&&d.distance<end)     .sort((a,b)=>Math.abs(a.distance-middle)-Math.abs(b.distance-middle));    selected.push(...inSection.slice(0,perSection)); }  return selected.sort((a,b)=>a.distance-b.distance);
 }$('journeyForm').onsubmit=async e=>{e.preventDefault();let btn=$('createBtn');btn.disabled=true;$('createStatus').textContent='Finding places and calculating a pedestrian route…';try{let a=await geocode($('start').value),b=await geocode($('end').value),rt=await pedestrianRoute(a.point,b.point);let j={id:'j'+Date.now(),name:$('journeyName').value.trim()||a.name.split(',')[0]+' → '+b.name.split(',')[0],startName:a.name,endName:b.name,start:a.point,end:b.point,distance:rt.km,route:rt.shape,routeSource:'Pedestrian route estimate from OpenStreetMap-based routing.',status:'active',walks:[]};try{
   $('createStatus').textContent='Finding interesting places along your route…';
   j.discoveries=await findRouteDiscoveries(j.route);
