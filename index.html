@@ -23,7 +23,7 @@
 <div class="progress"><span id="progressBar"></span></div>
 <div class="row between" style="margin:10px 0"><div><strong id="walked">0.0 km</strong><div class="small muted">Walked</div></div><div><strong id="remaining">0 km</strong><div class="small muted">Remaining</div></div><div><strong id="total">0 km</strong><div class="small muted">Journey distance</div></div></div>
 <div id="map"></div><p class="small muted" id="routeNote">Map route will appear here.</p>
-<div class="actions"><button class="primary" id="pauseBtn">Pause journey</button><button id="resumeBtn" class="primary hidden">Resume journey</button><button id="finishBtn">Complete journey</button></div>
+<div class="actions"><button class="primary" id="pauseBtn">Pause journey</button><button id="resumeBtn" class="primary hidden">Resume journey</button><button id="finishBtn">Complete journey</button><button id="refreshDiscoveriesBtn">Refresh Discoveries</button></div>
 </div>
 <div class="grid">
 <div class="card"><h3>🚶 Add a walk</h3><form id="walkForm"><label for="km">Distance (km)</label><input id="km" type="number" min=".01" step=".01" required placeholder="e.g. 4.25"><label for="walkDate">Date</label><input id="walkDate" type="date" required><button class="primary" style="margin-top:12px">Save walk</button></form><p class="small muted">Manual entries add to your active journey.</p></div>
@@ -72,6 +72,24 @@ function renderSaved(){$('savedJourneys').innerHTML=data.journeys.map(j=>`<div c
 function renderAchievements(){let total=data.journeys.reduce((n,j)=>n+sum(j),0),badges=[['First steps',total>=1,'Record your first kilometre'],['10 km explorer',total>=10,'Walk 10 km in total'],['Half-century walker',total>=50,'Walk 50 km in total'],['100 km adventurer',total>=100,'Walk 100 km in total']];$('achievementList').innerHTML=badges.map(b=>`<div class="place">${b[1]?'🏅':'🔒'} <strong>${b[0]}</strong><p>${b[2]}</p></div>`).join('');$('allTime').textContent=total.toFixed(1)+' km';$('walkCount').textContent=data.journeys.reduce((n,j)=>n+j.walks.length,0)}
 $('walkDate').value=new Date().toISOString().slice(0,10);$('walkForm').onsubmit=e=>{e.preventDefault();let j=active(),km=Number($('km').value);if(!j||!Number.isFinite(km)||km<=0)return;j.walks.push({km,date:$('walkDate').value,source:'manual'});save();$('km').value='';render()};
 $('pauseBtn').onclick=()=>{active().status='paused';save();render()};$('resumeBtn').onclick=()=>{active().status='active';save();render()};$('finishBtn').onclick=()=>{if(confirm('Mark this journey as completed?')){active().status='completed';save();render()}};
+  $('refreshDiscoveriesBtn').onclick=async()=>{
+  const j=active();
+  const btn=$('refreshDiscoveriesBtn');
+  if(!confirm('Refresh discoveries for this journey? Your walking progress will be kept.'))return;
+  btn.disabled=true;
+  btn.textContent='Searching…';
+  try{
+    j.discoveries=await findRouteDiscoveries(j.route);
+    save();
+    render();
+    alert('Discoveries refreshed successfully!');
+  }catch(err){
+    alert('Could not refresh discoveries. Please try again later.');
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Refresh Discoveries';
+  }
+};
 async function geocode(q){let u='https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q);let r=await fetch(u,{headers:{'Accept-Language':'en'}});if(!r.ok)throw Error('Place search unavailable');let a=await r.json();if(!a.length)throw Error('Could not find: '+q);return {name:a[0].display_name,point:[+a[0].lat,+a[0].lon]}}
 async function pedestrianRoute(a,b){let url='https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify({locations:[{lat:a[0],lon:a[1]},{lat:b[0],lon:b[1]}],costing:'pedestrian',costing_options:{pedestrian:{use_ferry:0}},units:'kilometers'}));let r=await fetch(url);if(!r.ok)throw Error('Pedestrian routing service unavailable');let x=await r.json();if(!x.trip||!x.trip.legs||!x.trip.legs[0])throw Error('No pedestrian route returned');return {km:x.trip.summary.length,shape:decodeShape(x.trip.legs[0].shape)}}
 function decodeShape(s){let i=0,lat=0,lon=0,out=[];while(i<s.length){let vals=[];for(let k=0;k<2;k++){let shift=0,result=0,b;do{b=s.charCodeAt(i++)-63;result|=(b&31)<<shift;shift+=5}while(b>=32);vals.push(result&1?~(result>>1):result>>1)}lat+=vals[0];lon+=vals[1];out.push([lat/1e6,lon/1e6])}return out}
