@@ -63,8 +63,13 @@ let walkedDistance=sum(j);
 let routeUnlocked=routePlaces.filter(d=>walkedDistance>=d.distance);
 let nextPlace=routePlaces.find(d=>walkedDistance<d.distance);
 $('routeDiscoveries').innerHTML=routePlaces.length
-?(nextPlace?'<div class="place">🔒 <strong>Coming up: '+esc(nextPlace.name)+'</strong><div class="muted">Unlock after '+Number(nextPlace.distance).toFixed(1)+' km · '+esc(nextPlace.fact||'A place to discover along your route.')+'</div></div>':'<p>🎉 All route discoveries completed!</p>')
-+routeUnlocked.map(d=>'<div class="place"><strong>🏅 '+esc(d.name)+'</strong>'+(d.image?'<img src="'+esc(d.image)+'" alt="'+esc(d.name)+'" style="width:100%;max-width:520px;border-radius:12px;margin-top:8px;">':'')+'<div class="muted">'+Number(d.distance).toFixed(1)+' km along your route · '+esc(d.fact||'')+'</div>'+(d.story?'<p>'+esc(d.story)+'</p>':'')+(d.credit?'<small>'+esc(d.credit)+'</small>':'')+'</div>').join('')
+?routePlaces.map(d=>{
+  let unlocked=walkedDistance>=d.distance;
+  let symbol=unlocked?'🟢':d===nextPlace?'🔎':'🔒';
+  return '<div class="place">'+symbol+' <strong>'+esc(d.name)+'</strong>'+
+    '<div class="muted">'+Number(d.distance).toFixed(1)+' km along your route · '+
+    esc(d.fact||'A place to discover.')+'</div></div>';
+}).join('')
 :'<p class="muted">Automatic discoveries will appear here once places have been found along your route.</p>';
 renderMap(j);renderSaved();renderAchievements()}
 function renderMap(j){
