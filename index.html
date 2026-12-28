@@ -56,6 +56,84 @@ function save(){localStorage.setItem(KEY,JSON.stringify(data))}
 function active(){return data.journeys.find(j=>j.id===data.activeId)||data.journeys[0]}
 function sum(j){return j.walks.reduce((a,w)=>a+w.km,0)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const discoveryInfoCache=JSON.parse(
+  localStorage.getItem('wtw_discovery_info')||'{}'
+);
+
+async function getDiscoveryInfo(place){
+  const key=place.name.toLowerCase();
+
+  if(discoveryInfoCache[key]){
+    return discoveryInfoCache[key];
+  }
+
+  const empty={
+    description:place.fact||'A place to discover.',
+    image:'',
+    credit:'',
+    link:''
+  };
+
+  try{
+    const searchUrl=
+      'https://en.wikipedia.org/w/api.php?action=query'+
+      '&generator=search&gsrsearch='+encodeURIComponent(place.name)+
+      '&gsrlimit=1&prop=pageimages|extracts|info'+
+      '&piprop=thumbnail&pithumbsize=600'+
+      '&exintro=1&explaintext=1&inprop=url'+
+      '&format=json&origin=*';
+
+    const response=await fetch(searchUrl);
+    if(!response.ok)throw new Error('Wikipedia unavailable');
+
+    const result=await response.json();
+    const pages=result.query&&result.query.pages;
+    const page=pages&&Object.values(pages)[0];
+
+    if(page){
+  empty.description=page.extract||empty.description;
+  empty.image=page.thumbnail?.source||'';
+  empty.link=page.fullurl||'';
+}
+
+if(!empty.image){
+  try{
+    const commonsUrl=
+      'https://commons.wikimedia.org/w/api.php?action=query'+
+      '&generator=search&gsrsearch='+encodeURIComponent(place.name)+
+      '&gsrnamespace=6&gsrlimit=5'+
+      '&prop=imageinfo&iiprop=url|extmetadata'+
+      '&iiurlwidth=600&format=json&origin=*';
+
+    const commonsResponse=await fetch(commonsUrl);
+    const commonsData=await commonsResponse.json();
+    const files=commonsData.query?.pages||{};
+
+    const photo=Object.values(files).find(f=>
+      f.imageinfo?.[0]?.thumburl
+    );
+
+    if(photo){
+      const info=photo.imageinfo[0];
+      empty.image=info.thumburl;
+      empty.credit=info.extmetadata?.Artist?.value||'Wikimedia Commons contributor';
+      empty.link='https://commons.wikimedia.org/wiki/'+encodeURIComponent(photo.title.replace(' ','_'));
+    }
+  }catch(error){
+    console.log('Commons image unavailable:',place.name);
+  }
+}
+  }catch(error){
+    console.log('Discovery information unavailable:',place.name);
+  }
+
+discoveryInfoCache[key]=empty;
+localStorage.setItem(
+  'wtw_discovery_info',
+  JSON.stringify(discoveryInfoCache)
+);
+return empty;
+}
 function tab(name){document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));if(name==='journey')setTimeout(()=>map&&map.invalidateSize(),100)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>tab(b.dataset.goto));
 function render(){let j=active();$('empty').classList.toggle('hidden',!!j);$('journeyCard').classList.toggle('hidden',!j);if(!j)return;let walked=sum(j),pct=j.distance?Math.min(100,walked/j.distance*100):0;$('journeyTitle').textContent=j.name;$('journeySubtitle').textContent=j.startName+' → '+j.endName;$('percent').textContent=pct.toFixed(1)+'%';$('progressBar').style.width=pct+'%';$('walked').textContent=walked.toFixed(1)+' km';$('remaining').textContent=Math.max(0,j.distance-walked).toFixed(1)+' km';$('total').textContent=j.distance.toFixed(1)+' km';$('status').textContent=j.status.toUpperCase();$('pauseBtn').classList.toggle('hidden',j.status!=='active');$('resumeBtn').classList.toggle('hidden',j.status!=='paused');$('routeNote').textContent=j.routeSource||'Illustrative route only; route calculation has not been completed.';let discoveries=[{p:20,title:'First Explorer',detail:'Your adventure is underway!'},{p:40,title:'Trailblazer',detail:'You are making great progress.'},{p:60,title:'The Adventurer',detail:'You have travelled more than halfway.'},{p:80,title:'Almost There',detail:'Your destination is getting closer!'},{p:100,title:'Destination Reached',detail:'You completed your journey!' }];let unlocked=discoveries.filter(d=>pct>=d.p);let upcoming=discoveries.find(d=>pct<d.p);$('nextDiscovery').innerHTML=(upcoming?'<p>🔎 Next discovery: <strong>'+upcoming.title+'</strong> at '+upcoming.p+'%.</p>':'<p>🎉 All discoveries unlocked — journey completed!</p>')+unlocked.map(d=>'<div class="place">🏅 <strong>'+d.title+'</strong><div class="muted">'+d.detail+'</div></div>').join('');$('walkList').innerHTML=j.walks.length?j.walks.slice().reverse().slice(0,8).map(w=>`<div class="place"><strong>${w.km.toFixed(2)} km</strong> <span class="muted">· ${esc(w.date)} · ${esc(w.source||'manual')}</span></div>`).join(''):'No walks recorded yet.';let routePlaces=j.discoveries||[];
@@ -66,11 +144,46 @@ $('routeDiscoveries').innerHTML=routePlaces.length
 ?routePlaces.map(d=>{
   let unlocked=walkedDistance>=d.distance;
   let symbol=unlocked?'🟢':d===nextPlace?'🔎':'🔒';
+
   return '<div class="place">'+symbol+' <strong>'+esc(d.name)+'</strong>'+
     '<div class="muted">'+Number(d.distance).toFixed(1)+' km along your route · '+
-    esc(d.fact||'A place to discover.')+'</div></div>';
+    esc(d.fact||'A place to discover.')+'</div>'+
+    '<div class="muted small">Loading information…</div>'+
+    '</div>';
 }).join('')
 :'<p class="muted">Automatic discoveries will appear here once places have been found along your route.</p>';
+
+routePlaces.forEach(async d=>{
+  const info=await getDiscoveryInfo(d);
+
+  if(!info.image&&!info.link&&!info.description)return;
+
+  const cards=$('routeDiscoveries').querySelectorAll('.place');
+  const card=Array.from(cards).find(el=>
+    el.querySelector('strong')?.textContent===d.name
+  );
+  if(!card)return;
+
+  let html='';
+
+  if(info.image){
+    html+='<img src="'+esc(info.image)+'" alt="'+esc(d.name)+
+      '" loading="lazy" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin-top:10px">';
+  }
+
+  html+='<p>'+esc(info.description)+'</p>';
+
+  if(info.credit){
+    html+='<p class="small muted">Photo credit: '+esc(info.credit)+'</p>';
+  }
+
+  if(info.link){
+    html+='<a href="'+esc(info.link)+
+      '" target="_blank" rel="noopener">More information ↗</a>';
+  }
+
+  card.insertAdjacentHTML('beforeend',html);
+});
 renderMap(j);renderSaved();renderAchievements()}
 function renderMap(j){
   if(!window.L)return;
