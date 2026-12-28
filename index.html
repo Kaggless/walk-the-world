@@ -102,7 +102,6 @@ $('routeDiscoveries').innerHTML=routePlaces.length
   return '<div class="place">'+symbol+' <strong>'+esc(d.name)+'</strong>'+
     '<div class="muted">'+Number(d.distance).toFixed(1)+' km along your route · '+
     esc(d.fact||'A place to discover.')+'</div>'+
-    '<div class="muted small">Loading information…</div>'+
     '</div>';
 }).join('')
 :'<p class="muted">Automatic discoveries will appear here once places have been found along your route.</p>';
@@ -124,10 +123,7 @@ if(info.image && /^https?:\/\//i.test(info.image)){
     html+='<img src="'+esc(info.image)+'" alt="'+esc(d.name)+
       '" loading="lazy" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin-top:10px">';
   }
-
-  html+='<p>'+esc(info.description)+'</p>';
-
-  if(info.credit){
+   if(info.credit){
     html+='<p class="small muted">Photo credit: '+esc(info.credit)+'</p>';
   }
 
