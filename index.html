@@ -51,7 +51,25 @@
 const $=id=>document.getElementById(id), KEY='wtw_v2_data';
 const defaultJourney={id:'mel-syd',name:'Melbourne → Sydney',startName:'Melbourne, Australia',endName:'Sydney, Australia',start:[-37.8136,144.9631],end:[-33.8688,151.2093],distance:986.1,coords:[[-37.8136,144.9631],[-36.2167,145.1333],[-36.5519,146.0844],[-36.0737,146.9136],[-35.065,147.355]],status:'active',walks:[],discoveries:[]};
 let data=load(),map=null,routeLine=null,marker=null,startMarker=null,endMarker=null,routeCoords=[],discoveryMarkers=[];
-function load(){try{let d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.journeys))return d}catch(e){}return {journeys:[defaultJourney],activeId:'mel-syd',healthImports:[]}}
+function load(){
+  try{
+    let d=JSON.parse(localStorage.getItem(KEY));
+    if(d&&Array.isArray(d.journeys)){
+      let selected=d.journeys.find(j=>j.id===d.activeId);
+      if(selected&&selected.status!=='completed'){
+        d.journeys.forEach(j=>{
+          if(j.id===d.activeId){
+            j.status='active';
+          }else if(j.status==='active'){
+            j.status='paused';
+          }
+        });
+      }
+      return d;
+    }
+  }catch(e){}
+  return {journeys:[defaultJourney],activeId:'mel-syd',healthImports:[]};
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(data))}
 function active(){return data.journeys.find(j=>j.id===data.activeId)||data.journeys[0]}
 function sum(j){return j.walks.reduce((a,w)=>a+w.km,0)}
