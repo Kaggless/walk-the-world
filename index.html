@@ -235,7 +235,45 @@ function renderMap(j){
 
   map.fitBounds(routeLine.getBounds(),{padding:[25,25]});
 }
-function renderSaved(){$('savedJourneys').innerHTML=data.journeys.map(j=>`<div class="place"><div class="row between"><div><strong>${esc(j.name)}</strong><p>${esc(j.startName)} → ${esc(j.endName)} · ${sum(j).toFixed(1)} / ${j.distance.toFixed(1)} km · ${esc(j.status)}</p></div><button data-select="${j.id}">Open</button></div></div>`).join('');document.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{   data.journeys.forEach(j=>{     if(j.status==='active')j.status='paused';   });   let selected=data.journeys.find(j=>j.id===b.dataset.select);   if(selected&&selected.status!=='completed')selected.status='active';   data.activeId=b.dataset.select;   save();   tab('journey');   render(); })}
+function renderSaved(){
+  $('savedJourneys').innerHTML=data.journeys.map(j=>`
+    <div class="place">
+      <div class="row between">
+        <div>
+          <strong>${esc(j.name)}</strong>
+          <p>${esc(j.startName)} → ${esc(j.endName)} · ${sum(j).toFixed(1)} / ${j.distance.toFixed(1)} km · ${esc(j.status)}</p>
+        </div>
+        <div class="actions">
+          <button data-select="${j.id}">Open</button>
+          <button data-delete="${j.id}">Delete</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{
+    data.journeys.forEach(j=>{
+      if(j.status==='active')j.status='paused';
+    });
+    let selected=data.journeys.find(j=>j.id===b.dataset.select);
+    if(selected&&selected.status!=='completed')selected.status='active';
+    data.activeId=b.dataset.select;
+    save();
+    tab('journey');
+    render();
+  });
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
+    let j=data.journeys.find(j=>j.id===b.dataset.delete);
+    if(!j||!confirm('Delete '+j.name+'? This cannot be undone.'))return;
+    data.journeys=data.journeys.filter(j=>j.id!==b.dataset.delete);
+    if(data.activeId===b.dataset.delete){
+      data.activeId=data.journeys[0]?.id||null;
+      if(data.journeys[0])data.journeys[0].status='active';
+    }
+    save();
+    render();
+  });
+}
 function renderAchievements(){let total=data.journeys.reduce((n,j)=>n+sum(j),0),badges=[['First steps',total>=1,'Record your first kilometre'],['10 km explorer',total>=10,'Walk 10 km in total'],['Half-century walker',total>=50,'Walk 50 km in total'],['100 km adventurer',total>=100,'Walk 100 km in total']];$('achievementList').innerHTML=badges.map(b=>`<div class="place">${b[1]?'🏅':'🔒'} <strong>${b[0]}</strong><p>${b[2]}</p></div>`).join('');$('allTime').textContent=total.toFixed(1)+' km';$('walkCount').textContent=data.journeys.reduce((n,j)=>n+j.walks.length,0)}
 $('walkDate').value=new Date().toISOString().slice(0,10);$('walkForm').onsubmit=e=>{e.preventDefault();let j=active(),km=Number($('km').value);if(!j||!Number.isFinite(km)||km<=0)return;j.walks.push({km,date:$('walkDate').value,source:'manual'});save();$('km').value='';render()};
 $('pauseBtn').onclick=()=>{active().status='paused';save();render()};$('resumeBtn').onclick=()=>{   data.journeys.forEach(j=>{     if(j.status==='active')j.status='paused';   });   active().status='active';   save();   render(); };$('finishBtn').onclick=()=>{if(confirm('Mark this journey as completed?')){active().status='completed';save();render()}};
