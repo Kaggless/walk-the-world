@@ -61,7 +61,7 @@ const discoveryInfoCache=JSON.parse(
 );
 
 async function getDiscoveryInfo(place){
-  const key=place.name.toLowerCase();
+const key='osm-v1-'+place.name.toLowerCase();
 
   if(discoveryInfoCache[key]){
     return discoveryInfoCache[key];
@@ -69,64 +69,18 @@ async function getDiscoveryInfo(place){
 
   const empty={
     description:place.fact||'A place to discover.',
-    image:'',
+    image:place.image||'',
     credit:'',
     link:''
-  };
+};
 
   try{
-    const searchUrl=
-      'https://en.wikipedia.org/w/api.php?action=query'+
-      '&generator=search&gsrsearch='+encodeURIComponent(place.name)+
-      '&gsrlimit=1&prop=pageimages|extracts|info'+
-      '&piprop=thumbnail&pithumbsize=600'+
-      '&exintro=1&explaintext=1&inprop=url'+
-      '&format=json&origin=*';
-
-    const response=await fetch(searchUrl);
-    if(!response.ok)throw new Error('Wikipedia unavailable');
-
-    const result=await response.json();
-    const pages=result.query&&result.query.pages;
-    const page=pages&&Object.values(pages)[0];
-
-    if(page){
-  empty.description=page.extract||empty.description;
-  empty.image=page.thumbnail?.source||'';
-  empty.link=page.fullurl||'';
-}
-
-if(!empty.image){
-  try{
-    const commonsUrl=
-      'https://commons.wikimedia.org/w/api.php?action=query'+
-      '&generator=search&gsrsearch='+encodeURIComponent(place.name)+
-      '&gsrnamespace=6&gsrlimit=5'+
-      '&prop=imageinfo&iiprop=url|extmetadata'+
-      '&iiurlwidth=600&format=json&origin=*';
-
-    const commonsResponse=await fetch(commonsUrl);
-    const commonsData=await commonsResponse.json();
-    const files=commonsData.query?.pages||{};
-
-    const photo=Object.values(files).find(f=>
-      f.imageinfo?.[0]?.thumburl
-    );
-
-    if(photo){
-      const info=photo.imageinfo[0];
-      empty.image=info.thumburl;
-      empty.credit=info.extmetadata?.Artist?.value||'Wikimedia Commons contributor';
-      empty.link='https://commons.wikimedia.org/wiki/'+encodeURIComponent(photo.title.replace(' ','_'));
+    if(place.officialWebsite && /^https?:\/\//i.test(place.officialWebsite)){
+      empty.link=place.officialWebsite;
     }
   }catch(error){
-    console.log('Commons image unavailable:',place.name);
+    console.log('Official discovery information unavailable:',place.name);
   }
-}
-  }catch(error){
-    console.log('Discovery information unavailable:',place.name);
-  }
-
 discoveryInfoCache[key]=empty;
 localStorage.setItem(
   'wtw_discovery_info',
@@ -166,7 +120,7 @@ routePlaces.forEach(async d=>{
 
   let html='';
 
-  if(info.image){
+if(info.image && /^https?:\/\//i.test(info.image)){
     html+='<img src="'+esc(info.image)+'" alt="'+esc(d.name)+
       '" loading="lazy" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin-top:10px">';
   }
@@ -352,7 +306,14 @@ else if(tags.natural)fact='An interesting natural feature.';
 else if(tags.leisure==='garden')fact='A garden to explore.';
 else if(tags.leisure==='nature_reserve')fact='A nature reserve with natural surroundings.';
 else if(tags.leisure==='park')fact='A park or green space to enjoy.';
-    found.push({name,distance:along,fact,location:pos});
+found.push({
+  name,
+  distance:along,
+  fact:tags.description||fact,
+  location:pos,
+  officialWebsite:tags.website||tags['contact:website']||'',
+  image:tags.image||''
+});
   });
   const totalDistance=cumulative[cumulative.length-1]; const sections=10; const perSection=1; let selected=[];  for(let i=0;i<sections;i++){   const start=totalDistance*i/sections;   const end=totalDistance*(i+1)/sections;   const middle=(start+end)/2;    const inSection=found     .filter(d=>d.distance>=start&&d.distance<end)     .sort((a,b)=>Math.abs(a.distance-middle)-Math.abs(b.distance-middle));    selected.push(...inSection.slice(0,perSection)); }  return selected.sort((a,b)=>a.distance-b.distance);
 }$('journeyForm').onsubmit=async e=>{e.preventDefault();let btn=$('createBtn');btn.disabled=true;$('createStatus').textContent='Finding places and calculating a pedestrian route…';try{let a=await geocode($('start').value),b=await geocode($('end').value),rt=await pedestrianRoute(a.point,b.point);let j={id:'j'+Date.now(),name:$('journeyName').value.trim()||a.name.split(',')[0]+' → '+b.name.split(',')[0],startName:a.name,endName:b.name,start:a.point,end:b.point,distance:rt.km,route:rt.shape,routeSource:'Pedestrian route estimate from OpenStreetMap-based routing.',status:'active',walks:[]};try{
